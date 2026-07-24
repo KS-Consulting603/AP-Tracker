@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AP Invoice Pipeline Tracker | Swisset Tool Company</title>
+<meta name="description" content="Tracks where each AP invoice sits in the pipeline: parts received, invoice received, ready to post, Friday review, approved or denied." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzFkMjIyNiIvPgogIDxwYXRoIGQ9Ik05IDE3bDUgNSA5LTExIiBzdHJva2U9IiNlZWVjZTQiIHN0cm9rZS13aWR0aD0iMi42IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPC9zdmc+" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1d2226;
+  --ink-soft: #4b545c;
+  --steel-900: #232a30;
+  --steel-700: #3a444c;
+  --paper: #f2f1ec;
+  --surface: #ffffff;
+  --hairline: #d9d6cd;
+  --hairline-strong: #b9b6ac;
+  --accent: #b6531f;
+  --accent-soft: #f0e2d5;
+  --focus: #2b6ea8;
+
+  --stage-waiting: #b6531f;      --stage-waiting-soft: #f0e2d5;
+  --stage-ready: #0f6e56;        --stage-ready-soft: #e1f5ee;
+  --stage-review: #2b6ea8;       --stage-review-soft: #e6f1fb;
+  --stage-approved: #3b6d11;     --stage-approved-soft: #eaf3de;
+  --stage-denied: #a32d2d;       --stage-denied-soft: #fcebeb;
+  --stage-paid: #5f5e5a;         --stage-paid-soft: #f1efe8;
+
+  --font-display: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); font-family: var(--font-display); }
+body { background-image: linear-gradient(var(--hairline) 1px, transparent 1px); background-size: 100% 32px; background-attachment: local; }
+a { color: var(--steel-700); }
+
+.frame { max-width: 1280px; margin: 0 auto; padding: 28px 24px 64px; }
+
+/* Masthead */
+.masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; padding-bottom: 18px; border-bottom: 3px solid var(--ink); margin-bottom: 18px; }
+.masthead__eyebrow { display: block; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.masthead__title { margin: 0; font-size: clamp(20px, 3vw, 28px); font-weight: 700; letter-spacing: -0.01em; }
+
+.actor-field { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-soft); }
+.actor-field select {
+  font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--ink);
+  border: 1px solid var(--hairline-strong); border-radius: 4px; padding: 7px 10px; background: var(--surface);
+}
+.actor-field select:focus { outline: none; border-color: var(--focus); }
+
+/* Banner */
+.banner { background: var(--accent-soft); border: 1px solid var(--accent); color: #6f3813; font-size: 13px; padding: 10px 14px; border-radius: 4px; margin-bottom: 16px; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--hairline-strong); }
+.tab {
+  appearance: none; border: none; background: none; cursor: pointer; font-family: var(--font-display);
+  font-size: 13.5px; font-weight: 600; color: var(--ink-soft); padding: 10px 16px; border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+
+.view { display: none; }
+.view.active { display: block; }
+
+/* Toolbar */
+.toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+.btn {
+  font-family: var(--font-display); font-size: 13px; font-weight: 600; padding: 9px 14px; border-radius: 4px;
+  border: 1px solid var(--hairline-strong); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.btn:hover { border-color: var(--steel-700); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn--primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn--primary:hover { background: var(--steel-700); }
+.btn--ghost { background: transparent; border-color: transparent; color: var(--ink-soft); }
+.btn--ghost:hover { color: var(--ink); text-decoration: underline; }
+.btn--sm { padding: 5px 9px; font-size: 11.5px; border-radius: 3px; }
+.btn--danger { color: var(--stage-denied); border-color: var(--hairline-strong); }
+.btn--danger:hover { border-color: var(--stage-denied); background: var(--stage-denied-soft); }
+.toolbar__spacer { flex: 1; }
+.toolbar__hint { font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); }
+
+/* Stage badge */
+.stage-badge {
+  display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 10.5px;
+  letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; white-space: nowrap;
+}
+.stage-waiting { background: var(--stage-waiting-soft); color: var(--stage-waiting); }
+.stage-ready { background: var(--stage-ready-soft); color: var(--stage-ready); }
+.stage-review { background: var(--stage-review-soft); color: var(--stage-review); }
+.stage-approved { background: var(--stage-approved-soft); color: var(--stage-approved); }
+.stage-denied { background: var(--stage-denied-soft); color: var(--stage-denied); }
+.stage-paid { background: var(--stage-paid-soft); color: var(--stage-paid); }
+
+.overdue-badge {
+  display: inline-block; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.03em;
+  color: #fff; background: var(--stage-denied); padding: 2px 6px; border-radius: 3px; text-transform: uppercase;
+}
+
+/* Dashboard table */
+.table-wrap { background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: 6px; overflow-x: auto; }
+table.dash { width: 100%; border-collapse: collapse; min-width: 820px; }
+table.dash thead th {
+  text-align: left; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-soft); padding: 10px 12px 8px; border-bottom: 2px solid var(--ink); white-space: nowrap;
+}
+table.dash tbody td { padding: 10px 12px; border-bottom: 1px solid var(--hairline); font-size: 13px; vertical-align: middle; }
+table.dash tbody tr:hover { background: rgba(0,0,0,0.015); }
+.dash-vendor { font-weight: 600; }
+.dash-desc { color: var(--ink-soft); font-size: 12px; }
+.dash-amount { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.dash-days { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.dash-days.old { color: var(--stage-denied); font-weight: 700; }
+.dash-actions { text-align: right; white-space: nowrap; }
+.empty-state { padding: 40px 20px; text-align: center; color: var(--ink-soft); font-size: 13.5px; }
+
+/* Kanban */
+.kanban { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; }
+.kanban-col { flex: 0 0 250px; background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: 6px; display: flex; flex-direction: column; max-height: 78vh; }
+.kanban-col__head { padding: 10px 12px; border-bottom: 2px solid var(--ink); }
+.kanban-col__title { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600; }
+.kanban-col__count { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-soft); }
+.kanban-col__body { padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+
+.card { background: var(--paper); border: 1px solid var(--hairline-strong); border-radius: 6px; padding: 10px 11px; }
+.card__vendor { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+.card__desc { font-size: 11.5px; color: var(--ink-soft); margin-bottom: 6px; }
+.card__meta { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft); margin-bottom: 8px; }
+.card__amount { font-weight: 600; color: var(--ink); }
+.card__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.card__reason { font-size: 11.5px; color: var(--stage-denied); background: var(--stage-denied-soft); padding: 5px 7px; border-radius: 4px; margin-bottom: 8px; }
+
+/* Audit log */
+table.audit { width: 100%; border-collapse: collapse; min-width: 760px; }
+table.audit thead th { text-align: left; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); padding: 10px 12px 8px; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+table.audit tbody td { padding: 8px 12px; border-bottom: 1px solid var(--hairline); font-size: 12.5px; vertical-align: top; }
+table.audit tbody tr:hover { background: rgba(0,0,0,0.015); }
+.audit-ts { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; }
+.audit-actor { font-weight: 600; }
+.audit-note { color: var(--ink-soft); }
+
+/* Modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(29,34,38,0.5); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+.modal-overlay[hidden] { display: none; }
+.modal { background: var(--surface); border-radius: 8px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; padding: 20px 22px 22px; }
+.modal h2 { margin: 0 0 4px; font-size: 17px; }
+.modal p.modal-sub { margin: 0 0 16px; font-size: 12.5px; color: var(--ink-soft); }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field label { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-soft); }
+.field input, .field select, .field textarea {
+  font-family: var(--font-display); font-size: 13.5px; color: var(--ink); border: 1px solid var(--hairline-strong);
+  border-radius: 4px; padding: 8px 10px; background: var(--surface); width: 100%;
+}
+.field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--focus); background: #eef5fb; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.stage-choice { display: flex; gap: 10px; }
+.stage-choice label { display: flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink); border: 1px solid var(--hairline-strong); border-radius: 5px; padding: 8px 10px; cursor: pointer; flex: 1; }
+.stage-choice input { width: auto; }
+
+.footnote { font-size: 12.5px; color: var(--ink-soft); line-height: 1.6; max-width: 80ch; margin: 18px 2px 0; }
+.colophon { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--hairline); font-family: var(--font-mono); font-size: 11px; color: var(--hairline-strong); display: flex; gap: 8px; flex-wrap: wrap; }
+.colophon .dot { color: var(--hairline-strong); }
+.colophon a { color: var(--ink-soft); }
+
+@media (max-width: 640px) {
+  .masthead { flex-direction: column; align-items: stretch; }
+  .field-row { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="frame">
+
+  <header class="masthead">
+    <div>
+      <span class="masthead__eyebrow">Swisset Tool Company &middot; Finance</span>
+      <h1 class="masthead__title">AP Invoice Pipeline Tracker</h1>
+    </div>
+    <div class="actor-field">
+      Acting as
+      <select id="actorSelect">
+        <option value="">Select&hellip;</option>
+        <option value="Kiefer">Kiefer</option>
+        <option value="Robin">Robin</option>
+        <option value="Doug">Doug</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="dashboard">Dashboard</button>
+    <button type="button" class="tab" data-tab="pipeline">Pipeline</button>
+    <button type="button" class="tab" data-tab="audit">Audit Log</button>
+  </nav>
+
+  <section id="dashboardView" class="view active">
+    <div class="toolbar">
+      <button type="button" id="addInvoiceBtn" class="btn btn--primary">+ New invoice</button>
+      <button type="button" id="refreshBtnDash" class="btn">Refresh</button>
+      <span class="toolbar__spacer"></span>
+      <span class="toolbar__hint" id="lastLoaded">not loaded yet</span>
+    </div>
+    <div class="table-wrap">
+      <table class="dash" id="dashTable">
+        <thead>
+          <tr>
+            <th>Vendor</th>
+            <th>Stage</th>
+            <th>Amount</th>
+            <th>Due</th>
+            <th style="text-align:right">Days open</th>
+            <th class="dash-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="dashBody"></tbody>
+      </table>
+      <div class="empty-state" id="dashEmpty" hidden>No open invoices yet. Click "+ New invoice" to add one.</div>
+    </div>
+    <p class="footnote">
+      Sorted oldest-first by days in the pipeline &mdash; that's the primary signal for what needs attention. Anything with a due
+      date that's already passed gets a red <strong>OVERDUE</strong> badge regardless of where it sits in that sort, so it's never
+      buried. Paid invoices drop off this list; see the Pipeline tab's Paid column for the archive.
+    </p>
+  </section>
+
+  <section id="pipelineView" class="view">
+    <div class="toolbar">
+      <button type="button" id="addInvoiceBtnPipeline" class="btn btn--primary">+ New invoice</button>
+      <button type="button" id="refreshBtnPipeline" class="btn">Refresh</button>
+    </div>
+    <div class="kanban" id="kanbanBoard"></div>
+  </section>
+
+  <section id="auditView" class="view">
+    <div class="toolbar">
+      <button type="button" id="exportAuditBtn" class="btn">Export audit log (CSV)</button>
+      <button type="button" id="refreshBtnAudit" class="btn">Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <table class="audit" id="auditTable">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>Who</th>
+            <th>Vendor</th>
+            <th>Action</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+      <div class="empty-state" id="auditEmpty" hidden>No activity logged yet.</div>
+    </div>
+  </section>
+
+  <footer class="colophon">
+    <span>Swisset Tool Company</span>
+    <span class="dot">&middot;</span>
+    <span>Internal AP pipeline tracker &mdash; proof of concept</span>
+    <span class="dot">&middot;</span>
+    <a href="https://github.com" id="repoLink">Source on GitHub</a>
+  </footer>
+
+</div>
+
+<!-- Add invoice modal -->
+<div class="modal-overlay" id="addModalOverlay" hidden>
+  <div class="modal">
+    <h2>New invoice</h2>
+    <p class="modal-sub">Enter what you know so far &mdash; you don't need both parts and invoice yet.</p>
+    <form id="addForm">
+      <div class="field">
+        <label for="f-vendor">Vendor</label>
+        <input type="text" id="f-vendor" required />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f-po">PO number</label>
+          <input type="text" id="f-po" />
+        </div>
+        <div class="field">
+          <label for="f-invnum">Invoice number</label>
+          <input type="text" id="f-invnum" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-desc">Description</label>
+        <input type="text" id="f-desc" placeholder="What this order is for" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="f-amount">Amount</label>
+          <input type="number" id="f-amount" min="0" step="0.01" />
+        </div>
+        <div class="field">
+          <label for="f-currency">Currency</label>
+          <select id="f-currency">
+            <option value="USD" selected>USD</option>
+            <option value="CHF">CHF</option>
+            <option value="EUR">EUR</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-duedate">Due date <span style="text-transform:none">(optional)</span></label>
+        <input type="date" id="f-duedate" />
+      </div>
+      <div class="field">
+        <label>What's in hand right now?</label>
+        <div class="stage-choice">
+          <label><input type="radio" name="f-stage" value="parts_received" checked /> Parts received</label>
+          <label><input type="radio" name="f-stage" value="invoice_received" /> Invoice received</label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn--ghost" id="cancelAddBtn">Cancel</button>
+        <button type="submit" class="btn btn--primary">Add invoice</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Note / reason modal (used for Deny) -->
+<div class="modal-overlay" id="noteModalOverlay" hidden>
+  <div class="modal">
+    <h2 id="noteModalTitle">Add a note</h2>
+    <p class="modal-sub" id="noteModalSub"></p>
+    <form id="noteForm">
+      <div class="field">
+        <label for="f-note">Reason</label>
+        <textarea id="f-note" rows="3" required></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn--ghost" id="cancelNoteBtn">Cancel</button>
+        <button type="submit" class="btn btn--primary" id="noteSubmitBtn">Confirm</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ↓↓↓ Replace with your deployed Worker URL after `wrangler deploy` ↓↓↓
+  const API_BASE_URL = "https://swisset-ap-tracker.YOUR-SUBDOMAIN.workers.dev";
+
+  const ACTOR_KEY = "swisset-ap-tracker-actor-v1";
+
+  const STAGE_META = {
+    parts_received:   { label: "Parts received",   sub: "Waiting on invoice", css: "stage-waiting" },
+    invoice_received: { label: "Invoice received",  sub: "Waiting on parts",  css: "stage-waiting" },
+    ready_to_post:     { label: "Ready to post",     sub: "3-way match complete", css: "stage-ready" },
+    pending_review:    { label: "Pending Friday review", sub: "Weekly payment run", css: "stage-review" },
+    approved:          { label: "Approved",          sub: "Scheduled to pay",  css: "stage-approved" },
+    denied:            { label: "Denied / on hold",  sub: "Back with Finance", css: "stage-denied" },
+    paid:              { label: "Paid",              sub: "Closed",            css: "stage-paid" },
+  };
+  const KANBAN_ORDER = ["parts_received", "invoice_received", "ready_to_post", "pending_review", "approved", "denied", "paid"];
+
+  const usdFmt = (n, cur) => `${cur && cur !== "USD" ? cur + " " : "$"}${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const els = {
+    banner: document.getElementById("banner"),
+    actorSelect: document.getElementById("actorSelect"),
+    tabs: document.querySelectorAll(".tab"),
+    views: { dashboard: document.getElementById("dashboardView"), pipeline: document.getElementById("pipelineView"), audit: document.getElementById("auditView") },
+    dashBody: document.getElementById("dashBody"),
+    dashEmpty: document.getElementById("dashEmpty"),
+    lastLoaded: document.getElementById("lastLoaded"),
+    kanbanBoard: document.getElementById("kanbanBoard"),
+    auditBody: document.getElementById("auditBody"),
+    auditEmpty: document.getElementById("auditEmpty"),
+    addModalOverlay: document.getElementById("addModalOverlay"),
+    addForm: document.getElementById("addForm"),
+    noteModalOverlay: document.getElementById("noteModalOverlay"),
+    noteModalTitle: document.getElementById("noteModalTitle"),
+    noteModalSub: document.getElementById("noteModalSub"),
+    noteForm: document.getElementById("noteForm"),
+    repoLink: document.getElementById("repoLink"),
+  };
+
+  let STATE = { invoices: [], auditLog: [] };
+  let pendingNoteAction = null; // { invoiceId, toStage }
+
+  // ---------------------------------------------------------------
+  // API
+  // ---------------------------------------------------------------
+  function apiReady() {
+    if (API_BASE_URL.includes("YOUR-SUBDOMAIN")) {
+      showBanner("Set API_BASE_URL near the top of the <script> block to your deployed Worker URL first.");
+      return false;
+    }
+    return true;
+  }
+
+  async function apiGet(path) {
+    const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+  async function apiPost(path, body) {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+    return data;
+  }
+  async function apiDelete(path, body) {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  function currentActor() {
+    return els.actorSelect.value || "";
+  }
+
+  function showBanner(msg) {
+    els.banner.textContent = msg;
+    els.banner.hidden = false;
+  }
+  function clearBanner() {
+    els.banner.hidden = true;
+  }
+
+  async function loadState() {
+    if (!apiReady()) return;
+    try {
+      STATE = await apiGet("/api/state");
+      clearBanner();
+      renderAll();
+      els.lastLoaded.textContent = `loaded ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} — click Refresh to see teammates' changes`;
+    } catch (err) {
+      console.error("Load failed:", err);
+      showBanner("Couldn't reach the tracker API. Check the Worker URL and your connection, then click Refresh.");
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Derived helpers
+  // ---------------------------------------------------------------
+  function daysOpen(record) {
+    return Math.max(0, Math.floor((Date.now() - new Date(record.createdAt).getTime()) / 86400000));
+  }
+  function isOverdue(record) {
+    if (!record.dueDate) return false;
+    const due = new Date(record.dueDate + "T23:59:59");
+    return due.getTime() < Date.now() && record.stage !== "paid";
+  }
+  function openInvoices() {
+    return STATE.invoices.filter((r) => r.stage !== "paid");
+  }
+
+  // ---------------------------------------------------------------
+  // Rendering
+  // ---------------------------------------------------------------
+  function renderAll() {
+    renderDashboard();
+    renderPipeline();
+    renderAuditLog();
+  }
+
+  function stageBadge(stage) {
+    const meta = STAGE_META[stage] || { label: stage, css: "" };
+    return `<span class="stage-badge ${meta.css}">${meta.label}</span>`;
+  }
+
+  function actionsFor(record) {
+    const id = record.id;
+    const btn = (label, action, extraClass) => `<button type="button" class="btn btn--sm ${extraClass || ""}" data-action="${action}" data-id="${id}">${label}</button>`;
+    let html = "";
+    switch (record.stage) {
+      case "parts_received":
+        html += btn("Invoice received &rarr;", "to-ready");
+        break;
+      case "invoice_received":
+        html += btn("Parts received &rarr;", "to-ready");
+        break;
+      case "ready_to_post":
+        html += btn("Submit for Friday review &rarr;", "to-review");
+        break;
+      case "pending_review":
+        html += btn("Approve", "to-approved");
+        html += btn("Deny", "to-denied", "btn--danger");
+        break;
+      case "approved":
+        html += btn("Mark paid", "to-paid");
+        break;
+      case "denied":
+        html += btn("Resubmit for review &rarr;", "to-review");
+        break;
+      case "paid":
+        break;
+    }
+    html += btn("Delete", "delete", "btn--ghost");
+    return html;
+  }
+
+  function renderDashboard() {
+    const rows = openInvoices().slice().sort((a, b) => daysOpen(b) - daysOpen(a));
+    els.dashBody.innerHTML = "";
+    els.dashEmpty.hidden = rows.length > 0;
+
+    rows.forEach((record) => {
+      const tr = document.createElement("tr");
+      const days = daysOpen(record);
+      const overdue = isOverdue(record);
+      tr.innerHTML = `
+        <td>
+          <div class="dash-vendor">${escapeHtml(record.vendor || "(no vendor)")}</div>
+          <div class="dash-desc">${escapeHtml(record.description || "")}</div>
+        </td>
+        <td>${stageBadge(record.stage)}</td>
+        <td class="dash-amount">${usdFmt(record.amount, record.currency)}</td>
+        <td>${record.dueDate ? escapeHtml(record.dueDate) + (overdue ? ' <span class="overdue-badge">Overdue</span>' : "") : "&ndash;"}</td>
+        <td class="dash-days ${days >= 14 ? "old" : ""}">${days}</td>
+        <td class="dash-actions">${actionsFor(record)}</td>
+      `;
+      els.dashBody.appendChild(tr);
+    });
+  }
+
+  function renderPipeline() {
+    els.kanbanBoard.innerHTML = "";
+    KANBAN_ORDER.forEach((stage) => {
+      const meta = STAGE_META[stage];
+      const records = STATE.invoices.filter((r) => r.stage === stage).sort((a, b) => daysOpen(b) - daysOpen(a));
+
+      const col = document.createElement("div");
+      col.className = "kanban-col";
+      col.innerHTML = `
+        <div class="kanban-col__head">
+          <div class="kanban-col__title">${meta.label}</div>
+          <div class="kanban-col__count">${records.length} &middot; ${meta.sub}</div>
+        </div>
+        <div class="kanban-col__body"></div>
+      `;
+      const body = col.querySelector(".kanban-col__body");
+
+      records.forEach((record) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card__vendor">${escapeHtml(record.vendor || "(no vendor)")}</div>
+          <div class="card__desc">${escapeHtml(record.description || "")}</div>
+          ${record.stage === "denied" && record.deniedReason ? `<div class="card__reason">${escapeHtml(record.deniedReason)}</div>` : ""}
+          <div class="card__meta">
+            <span class="card__amount">${usdFmt(record.amount, record.currency)}</span>
+            <span>${daysOpen(record)}d open${isOverdue(record) ? ' &middot; <span style="color:var(--stage-denied)">overdue</span>' : ""}</span>
+          </div>
+          <div class="card__actions">${actionsFor(record)}</div>
+        `;
+        body.appendChild(card);
+      });
+
+      els.kanbanBoard.appendChild(col);
+    });
+  }
+
+  function renderAuditLog() {
+    els.auditBody.innerHTML = "";
+    els.auditEmpty.hidden = STATE.auditLog.length > 0;
+
+    STATE.auditLog.forEach((entry) => {
+      const tr = document.createElement("tr");
+      const actionLabel = entry.action === "stage_change"
+        ? `${STAGE_META[entry.fromStage]?.label || entry.fromStage || "?"} &rarr; ${STAGE_META[entry.toStage]?.label || entry.toStage}`
+        : entry.action === "created"
+          ? `Created &middot; ${STAGE_META[entry.toStage]?.label || entry.toStage}`
+          : entry.action === "removed" ? "Removed" : entry.action;
+      tr.innerHTML = `
+        <td class="audit-ts">${new Date(entry.timestamp).toLocaleString()}</td>
+        <td class="audit-actor">${escapeHtml(entry.actor || "(unspecified)")}</td>
+        <td>${escapeHtml(entry.vendor || "")}</td>
+        <td>${actionLabel}</td>
+        <td class="audit-note">${escapeHtml(entry.note || "")}</td>
+      `;
+      els.auditBody.appendChild(tr);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // ---------------------------------------------------------------
+  // Actions (delegated click handling — both dashboard rows and kanban cards)
+  // ---------------------------------------------------------------
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const action = btn.dataset.action;
+    const record = STATE.invoices.find((r) => r.id === id);
+    if (!record) return;
+
+    if (action === "delete") {
+      if (!confirm(`Delete this invoice (${record.vendor || "no vendor"})? This can't be undone.`)) return;
+      try {
+        STATE = await apiDelete(`/api/invoices/${id}`, { actor: currentActor() });
+        renderAll();
+      } catch (err) {
+        showBanner(`Couldn't delete: ${err.message}`);
+      }
+      return;
+    }
+
+    if (action === "to-denied") {
+      pendingNoteAction = { invoiceId: id, toStage: "denied" };
+      els.noteModalTitle.textContent = "Deny for payment";
+      els.noteModalSub.textContent = "Add a reason — this shows on the card and in the audit log.";
+      els.noteForm.reset();
+      els.noteModalOverlay.hidden = false;
+      document.getElementById("f-note").focus();
+      return;
+    }
+
+    const toStage = { "to-ready": "ready_to_post", "to-review": "pending_review", "to-approved": "approved", "to-paid": "paid" }[action];
+    if (!toStage) return;
+    try {
+      STATE = await apiPost(`/api/invoices/${id}/transition`, { toStage, actor: currentActor() });
+      renderAll();
+    } catch (err) {
+      showBanner(`Couldn't update: ${err.message}`);
+    }
+  });
+
+  // ---------------------------------------------------------------
+  // Tabs
+  // ---------------------------------------------------------------
+  els.tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      els.tabs.forEach((t) => t.classList.remove("active"));
+      Object.values(els.views).forEach((v) => v.classList.remove("active"));
+      tab.classList.add("active");
+      els.views[tab.dataset.tab].classList.add("active");
+    });
+  });
+
+  // ---------------------------------------------------------------
+  // Add invoice modal
+  // ---------------------------------------------------------------
+  function openAddModal() {
+    els.addForm.reset();
+    els.addModalOverlay.hidden = false;
+    document.getElementById("f-vendor").focus();
+  }
+  document.getElementById("addInvoiceBtn").addEventListener("click", openAddModal);
+  document.getElementById("addInvoiceBtnPipeline").addEventListener("click", openAddModal);
+  document.getElementById("cancelAddBtn").addEventListener("click", () => { els.addModalOverlay.hidden = true; });
+  els.addModalOverlay.addEventListener("click", (e) => { if (e.target === els.addModalOverlay) els.addModalOverlay.hidden = true; });
+
+  els.addForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = {
+      vendor: document.getElementById("f-vendor").value.trim(),
+      poNumber: document.getElementById("f-po").value.trim(),
+      invoiceNumber: document.getElementById("f-invnum").value.trim(),
+      description: document.getElementById("f-desc").value.trim(),
+      amount: document.getElementById("f-amount").value,
+      currency: document.getElementById("f-currency").value,
+      dueDate: document.getElementById("f-duedate").value || null,
+      stage: document.querySelector('input[name="f-stage"]:checked').value,
+      actor: currentActor(),
+    };
+    try {
+      STATE = await apiPost("/api/invoices", body);
+      els.addModalOverlay.hidden = true;
+      renderAll();
+    } catch (err) {
+      showBanner(`Couldn't add invoice: ${err.message}`);
+    }
+  });
+
+  // ---------------------------------------------------------------
+  // Note modal (used for Deny)
+  // ---------------------------------------------------------------
+  document.getElementById("cancelNoteBtn").addEventListener("click", () => { els.noteModalOverlay.hidden = true; pendingNoteAction = null; });
+  els.noteModalOverlay.addEventListener("click", (e) => { if (e.target === els.noteModalOverlay) { els.noteModalOverlay.hidden = true; pendingNoteAction = null; } });
+
+  els.noteForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!pendingNoteAction) return;
+    const note = document.getElementById("f-note").value.trim();
+    try {
+      STATE = await apiPost(`/api/invoices/${pendingNoteAction.invoiceId}/transition`, {
+        toStage: pendingNoteAction.toStage, note, actor: currentActor(),
+      });
+      els.noteModalOverlay.hidden = true;
+      pendingNoteAction = null;
+      renderAll();
+    } catch (err) {
+      showBanner(`Couldn't update: ${err.message}`);
+    }
+  });
+
+  // ---------------------------------------------------------------
+  // Refresh buttons + actor persistence
+  // ---------------------------------------------------------------
+  ["refreshBtnDash", "refreshBtnPipeline", "refreshBtnAudit"].forEach((id) => {
+    document.getElementById(id).addEventListener("click", loadState);
+  });
+
+  els.actorSelect.addEventListener("change", () => {
+    localStorage.setItem(ACTOR_KEY, els.actorSelect.value);
+  });
+
+  // ---------------------------------------------------------------
+  // Audit CSV export
+  // ---------------------------------------------------------------
+  document.getElementById("exportAuditBtn").addEventListener("click", () => {
+    const header = ["Timestamp", "Actor", "Vendor", "Action", "From stage", "To stage", "Note"];
+    const lines = [header.join(",")];
+    STATE.auditLog.forEach((entry) => {
+      const row = [
+        entry.timestamp,
+        entry.actor || "",
+        entry.vendor || "",
+        entry.action,
+        entry.fromStage || "",
+        entry.toStage || "",
+        entry.note || "",
+      ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
+      lines.push(row.join(","));
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ap-tracker-audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  if (els.repoLink && location.hostname.endsWith("github.io")) {
+    const [owner] = location.hostname.split(".");
+    const repo = location.pathname.split("/").filter(Boolean)[0];
+    if (owner && repo) els.repoLink.href = `https://github.com/${owner}/${repo}`;
+  }
+
+  // ---------------------------------------------------------------
+  // Init
+  // ---------------------------------------------------------------
+  const savedActor = localStorage.getItem(ACTOR_KEY);
+  if (savedActor) els.actorSelect.value = savedActor;
+  loadState();
+})();
+</script>
+</body>
+</html>
